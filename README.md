@@ -7,6 +7,10 @@ Sub threads report back to the manager and can pause for a decision before conti
 The UI keeps the **main thread in the centre** and opens the selected **sub thread in the right-hand panel**,
 where the file browser normally sits — so you can watch a thread work beside the conversation that started it.
 
+Threads can each run on a **different model**, and threads can open further threads: a strong orchestrator can
+delegate to fast "flash" workers, which can delegate their own tooling to cheaper or free models. See
+[Model strategy](#model-strategy-strong-orchestrator-fast-workers-cheap-tools).
+
 ![Threads control and submenu in the session header](docs/screenshots/threads-menu.png)
 
 *The session-header **Threads** control lists the main thread and its sub threads. Each row shows a live status
@@ -56,6 +60,32 @@ instead of starting a thread that would fail on its first request. Each Threads-
 recorded model beneath its name (taken from that session's durable `modelSelection` projection), so a thread
 running on ERNIE is distinguishable from one running on the manager's default model. A thread created without
 `provider`/`model` shows the inherited child default.
+
+**Every thread can open its own threads, and every `thread_start` chooses its own route.** That makes the model
+a per-layer decision rather than a per-session one.
+
+#### Model strategy: strong orchestrator, fast workers, cheap tools
+
+Use the tree as a cost gradient instead of running everything on one model:
+
+| Layer | Typical choice | Why |
+|---|---|---|
+| **Main thread (orchestrator)** | Your strongest reasoning model | Plans, decomposes work, arbitrates, and integrates results. Its token spend buys the decisions that matter most. |
+| **Worker sub threads** | A fast "flash" model, e.g. `deepseek-v4.1-flash` | Good enough for scoped implementation, reading, and review loops, at much lower latency and cost. |
+| **Tooling sub threads of threads** | A cheap, fast, or free model, e.g. `baidu/ernie-5.5-flash-preview:free` | Grunt work — inventories, link checks, log triage, repetitive extraction — where throughput matters more than depth. |
+
+Because a sub thread can itself call `thread_start`, the manager can run the expensive model, delegate to flash
+workers, and let those workers delegate their own tooling to cheap or free models. Each layer pays only for the
+reasoning it actually needs.
+
+![Threads menu with nested threads and their models](docs/screenshots/threads-models.png)
+
+*A three-level mixed-model tree: the main thread at the top, two worker threads running DeepSeek Flash, and
+their nested `ERNIE thread` children running `ernie-5.5-flash-preview`. The model is shown beneath each thread's
+name and follows the thread into its conversation.*
+
+> The model is fixed when a thread is opened; continuing a thread reuses its recorded route. To run on a
+> different model, open a new thread.
 
 ### The question/answer loop
 
