@@ -313,13 +313,23 @@ window.__ModuleLoader__.load({
         lastActiveOf(byId, projections, right) - lastActiveOf(byId, projections, left))
     }
 
+    /** Compact model label from a Session's durable modelSelection projection. */
+    function modelLabelOf(selection) {
+      const model = selection?.lastUsed?.model
+      if (typeof model !== 'string' || model === '') return undefined
+      const slash = model.indexOf('/')
+      const bare = slash < 0 ? model : model.slice(slash + 1)
+      return bare.endsWith(':free') ? bare.slice(0, -5) : bare
+    }
+
     /** One thread row body; a current row renders as non-interactive text. */
     function ThreadRow(props) {
-      const { entry, status, title, t, onOpen, current } = props
+      const { entry, status, model, title, t, onOpen, current } = props
       const label = entry.label || entry.name || title || entry.id
       const detail = []
       if (entry.name !== undefined) detail.push(entry.name)
       if (current === true && typeof title === 'string' && title !== '') detail.push(title)
+      if (model !== undefined) detail.push(model)
       if (entry.mode === 'one-shot') detail.push(t('oneShot'))
       else if (entry.mode === 'external') detail.push(t('external'))
       const statusLabel = t(STATUS_KEYS[status] ?? 'statusIdle')
@@ -374,6 +384,8 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = useState(false)
       const thread = useThreadStatus(useSessionStatus, useSessions, entry)
       const title = useSessions((state) => state.byId[entry.id]?.displayTitle)
+      const modelSelection = useSessions((state) => state.projectionsBySession[entry.id]?.values?.modelSelection)
+      const model = modelLabelOf(modelSelection)
       const projection = useSessions((state) => state.projectionsBySession[entry.id])
       const byId = useSessions((state) => state.byId)
       const projections = useSessions((state) => state.projectionsBySession)
@@ -412,6 +424,7 @@ window.__ModuleLoader__.load({
         h(ThreadRow, {
           entry,
           status: thread.status,
+          model,
           title,
           t,
           onOpen: (child) => onOpen(child, parentSessionId),
@@ -462,6 +475,8 @@ window.__ModuleLoader__.load({
       const subagent = useSession((snapshot) => snapshot.subagent)
       const managerId = subagent?.address?.parentSessionId
       const thread = useThreadStatus(useSessionStatus, useSessions, { id: sessionId })
+      const mainModelSelection = useSessions((state) => state.projectionsBySession[sessionId]?.values?.modelSelection)
+      const mainModel = modelLabelOf(mainModelSelection)
       const byId = useSessions((state) => state.byId)
       const projections = useSessions((state) => state.projectionsBySession)
       const orderedEntries = useMemo(
@@ -621,6 +636,7 @@ window.__ModuleLoader__.load({
           h(ThreadRow, {
             entry: { id: sessionId, mode: 'continuable', label: managerId === undefined ? t('mainThread') : t('thisThread') },
             status: thread.status,
+            model: mainModel,
             title,
             t,
             current: true,

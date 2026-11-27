@@ -52,8 +52,10 @@ defaults. `reasoning_effort` is optional and requires the pair.
 ```
 
 The route is validated before a thread opens: an unknown provider or model is rejected with a clear tool error
-instead of starting a thread that would fail on its first request. The selected route is not currently shown in
-the Threads menu.
+instead of starting a thread that would fail on its first request. Each Threads-menu row shows the thread's
+recorded model beneath its name (taken from that session's durable `modelSelection` projection), so a thread
+running on ERNIE is distinguishable from one running on the manager's default model. A thread created without
+`provider`/`model` shows the inherited child default.
 
 ### The question/answer loop
 
