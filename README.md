@@ -27,11 +27,33 @@ screenshot because it contained a private session; the right-hand pane is unmodi
 
 | Tool | Who calls it | What it does |
 |---|---|---|
-| `thread_start` | Manager | Opens a sub thread with a label, an optional name, and a self-contained task. The child starts as its own durable session and is listed in the Threads menu. |
+| `thread_start` | Manager | Opens a sub thread with a label, an optional name, a self-contained task, and optional `provider` / `model` / `reasoning_effort`. The child starts as its own durable session and is listed in the Threads menu. |
 | `thread_post` | Either side | Posts a message between threads. **Omit `thread`** from a sub thread to reach its manager; a manager names a thread (`reviewer`, `reviewer/checker`, or a session id) to steer it, answer a question, or assign follow-up work. |
 
 The plugin also injects a short workflow section into the agent system prompt, and prepends task guidance to
 every sub thread, so agents use the loop without extra instruction.
+
+### Choosing a thread's model
+
+Pass `provider` and `model` together to run a thread on a specific model; omit both to inherit the child
+defaults. `reasoning_effort` is optional and requires the pair.
+
+```json
+{
+  "name": "thread_start",
+  "arguments": {
+    "description": "ERNIE review",
+    "name": "ernie",
+    "provider": "openroutergta",
+    "model": "baidu/ernie-5.5-flash-preview:free",
+    "task": "Review the parser change and report risks."
+  }
+}
+```
+
+The route is validated before a thread opens: an unknown provider or model is rejected with a clear tool error
+instead of starting a thread that would fail on its first request. The selected route is not currently shown in
+the Threads menu.
 
 ### The question/answer loop
 

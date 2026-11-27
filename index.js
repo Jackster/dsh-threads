@@ -91,6 +91,7 @@ const THREAD_GUIDANCE = [
 const THREAD_START_DESCRIPTION = [
   'Open a sub thread: start a named delegated agent session that appears under this conversation in the Threads menu.',
   'The thread receives the task as its own conversation, works independently, and can post messages back with `thread_post`.',
+  'Pass `provider` and `model` together to run the thread on a specific model; omit them to inherit the child defaults.',
   'Returns the thread name immediately; if you are still online when it finishes, its closing answer arrives as a notice.',
   'Start independent threads together in one assistant message and keep working while they run.',
 ].join(' ')
@@ -109,8 +110,6 @@ const THREAD_POST_DESCRIPTION = [
  *   runtime, and prompt assembly.
  */
 export function apply(ctx) {
-  const providerAvailable = () => ctx.subagents.getProvider(LOCAL_PROVIDER) !== undefined
-
   const threadStart = {
     name: 'thread_start',
     description: THREAD_START_DESCRIPTION,
@@ -135,6 +134,20 @@ export function apply(ctx) {
             + 'and hyphens, starting with a letter, at most 32 characters. Omitted names are chosen by the runtime '
             + '(agent-1, agent-2, and so on).',
         },
+        provider: {
+          type: 'string',
+          description: 'Optional LLM provider id for this thread, such as the provider shown in the model menu; '
+            + 'requires `model`. Omit to use the child defaults.',
+        },
+        model: {
+          type: 'string',
+          description: 'Optional model id within `provider`; requires `provider`. Omit to use the child defaults.',
+        },
+        reasoning_effort: {
+          type: 'string',
+          description: 'Optional reasoning effort id for the selected model; requires `provider` and `model`. '
+            + 'Omit to use the model default.',
+        },
       },
     },
     output: {
@@ -158,16 +171,68 @@ export function apply(ctx) {
       const description = requiredText('thread_start', args, 'description')
       const task = requiredText('thread_start', args, 'task')
       const threadName = optionalText('thread_start', args, 'name')
-      if (!providerAvailable()) {
+      const providerId = optionalText('thread_start', args, 'provider')
+      const modelId = optionalText('thread_start', args, 'model')
+      const reasoningEffort = optionalText('thread_start', args, 'reasoning_effort')
+      if ((providerId === undefined) !== (modelId === undefined)) {
+        throw argumentError('thread_start', '`provider` and `model` must be given together')
+      }
+      if (reasoningEffort !== undefined && modelId === undefined) {
+        throw argumentError('thread_start', '`reasoning_effort` requires `provider` and `model`')
+      }
+      const subagentProvider = ctx.subagents.getProvider(LOCAL_PROVIDER)
+      if (subagentProvider === undefined) {
         throw argumentError(
           'thread_start',
           `the local subagent provider "${LOCAL_PROVIDER}" is not mounted in this Harness profile`,
         )
       }
+      if (modelId !== undefined && subagentProvider.capabilities?.agentOptions !== true) {
+        throw argumentError(
+          'thread_start',
+          `the "${LOCAL_PROVIDER}" provider does not support choosing a child model`,
+        )
+      }
+      if (modelId !== undefined) {
+        // Fail fast instead of opening a thread that would fail on its first request.
+        const llm = ctx.get('llm')
+        if (llm === undefined) {
+          throw argumentError(
+            'thread_start',
+            'cannot validate the selected model because the `llm` service is unavailable',
+          )
+        }
+        const providers = llm.listProviders()
+        if (!providers.some((candidate) => candidate.id === providerId)) {
+          const available = providers.map((candidate) => candidate.id).join(', ')
+          throw argumentError(
+            'thread_start',
+            `unknown LLM provider ${JSON.stringify(providerId)}`
+              + (available === '' ? '' : `; available providers: ${available}`),
+          )
+        }
+        try {
+          await llm.resolveModelInfo(providerId, modelId, exec.signal)
+        } catch (error) {
+          throw argumentError(
+            'thread_start',
+            `model ${JSON.stringify(modelId)} is not available on provider ${JSON.stringify(providerId)}: `
+              + `${error instanceof Error ? error.message : String(error)}`,
+          )
+        }
+      }
+      const agentOptions = modelId === undefined
+        ? undefined
+        : {
+          provider: providerId,
+          model: modelId,
+          ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+        }
       const started = await ctx.subagents.startActivation({
         provider: LOCAL_PROVIDER,
         label: description,
         ...(threadName === undefined ? {} : { name: threadName }),
+        ...(agentOptions === undefined ? {} : { agentOptions }),
         prompt: textBlock(`${THREAD_GUIDANCE}\n${task}`),
         parent,
         signal: exec.signal,
