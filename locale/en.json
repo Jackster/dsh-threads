@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Threads",
+    "description": "Adds a Threads workflow to conversations. The manager thread opens named sub threads with thread_start; a sub thread reports back to its manager with thread_post, and the manager can steer any thread by naming it. A Threads control in the session header lists the main thread and its sub threads as a submenu with live status — Active, Waiting, Closed, or Idle — ordered by most recent activity; choosing a thread opens its conversation in the right-hand panel where the file browser normally sits, so the main thread stays visible in the centre and the sub thread runs beside it. Sub threads are ordinary durable sessions, so they keep working while the panel is closed; all correspondence stays inside one subagent tree in this process.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "@local/dsh-threads",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Threads workflow for DeepSeek Harness: a manager thread opens named sub threads, sub threads post back to their manager, and a session-header Threads submenu opens each sub thread beside the main conversation in the right-hand panel.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jackster/dsh-threads.git"
+  },
+  "homepage": "https://github.com/Jackster/dsh-threads#readme",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "subagents",
+    "threads"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-subagent",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

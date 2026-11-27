@@ -1,0 +1,156 @@
+# Threads — manager and sub threads for DeepSeek Harness
+
+A DeepSeek Harness plugin that turns a conversation into a **thread tree**. The main session acts as the
+manager: it opens named sub threads, hands them tasks, answers their questions, and receives their results.
+Sub threads report back to the manager and can pause for a decision before continuing.
+
+The UI keeps the **main thread in the centre** and opens the selected **sub thread in the right-hand panel**,
+where the file browser normally sits — so you can watch a thread work beside the conversation that started it.
+
+![Threads control and submenu in the session header](docs/screenshots/threads-menu.png)
+
+*The session-header **Threads** control lists the main thread and its sub threads. Each row shows a live status
+(**Active**, **Waiting**, **Closed**, **Idle**) and the list is ordered by most recent activity — the four test
+threads here are all Closed, while the main thread is Active.*
+
+![Main thread with a sub thread open in the right-hand panel](docs/screenshots/threads-split.png)
+
+*A sub thread opened beside the main conversation. The conversation area of the main thread is blurred in this
+screenshot because it contained a private session; the right-hand pane is unmodified.*
+
+> The screenshots are real captures of the plugin running in the DeepSeek Harness desktop app. The plugin also
+> ships a vector illustration, [`docs/preview.svg`](docs/preview.svg), used on its plugin detail page.
+
+## What it adds
+
+### Model tools
+
+| Tool | Who calls it | What it does |
+|---|---|---|
+| `thread_start` | Manager | Opens a sub thread with a label, an optional name, and a self-contained task. The child starts as its own durable session and is listed in the Threads menu. |
+| `thread_post` | Either side | Posts a message between threads. **Omit `thread`** from a sub thread to reach its manager; a manager names a thread (`reviewer`, `reviewer/checker`, or a session id) to steer it, answer a question, or assign follow-up work. |
+
+The plugin also injects a short workflow section into the agent system prompt, and prepends task guidance to
+every sub thread, so agents use the loop without extra instruction.
+
+### The question/answer loop
+
+- A **running** thread receives a manager message at its next step.
+- An **idle** thread is woken by a manager message, so it can finish with a question and still get an answer.
+- A thread that needs a decision *before* it can continue posts the question and calls `wait_agent`; the
+  manager's `thread_post` reply releases the wait.
+- A finished thread's closing answer arrives automatically as a completion notice.
+
+### Status model
+
+Statuses are derived from live session signals (no extra polling and no new session events):
+
+| Status | Meaning | Source |
+|---|---|---|
+| **Active** | A turn is executing | `running`, or an open turn in `subagentTiming` |
+| **Waiting** | The thread needs input/approval | `pendingInteraction` |
+| **Closed** | Its latest turn completed normally | `subagentTiming.lastTurnCompleted` |
+| **Idle** | Stopped another way (interrupted, failed, no turn yet) | remainder |
+
+Rows are ordered by the latest of the session's `updatedAt`, the open turn's last event time, and the catalog
+creation time, so the most recently active thread is always first — at every nesting level.
+
+### The interface
+
+- **Threads control** — session header, next to the preset label and the built-in subagent count.
+- **Pinned submenu** — main thread row, "Sub threads" tree, expandable continuable branches, per-row status
+  pills, loading/error states with Retry, and a "Manager thread" up-link when you are inside a sub thread.
+- **Right-hand panel** — selecting a thread opens its conversation as a side-panel tab titled with the thread
+  label. The main thread stays visible, and the side panel's own composer routes follow-ups to that thread.
+- Keyboard support: `Escape` closes, arrow keys move between rows, `ArrowLeft`/`ArrowRight` collapse/expand
+  branches, focus returns to the trigger.
+
+## Install
+
+This is a local-directory bundle; there is no build step and no npm dependency.
+
+1. Open **Plugins** in DeepSeek Harness and choose **Add plugin**.
+2. Select this folder (`dsh-threads`).
+3. Enable **Threads** if it is not already enabled.
+
+The plugin needs a profile that provides the subagent runtime (`spawn` provider) and the `ui-subagent` client
+package for the side-panel chat tab — both are part of the standard desktop and web-app bundles. Without a
+side-panel chat type, thread rows fall back to ordinary main-view navigation.
+
+## Usage
+
+Ask the manager to use threads, or call the tools directly:
+
+```text
+Open three sub threads: one to review the diff, one to check the tests, one to look for regressions.
+```
+
+A sub thread asking for help:
+
+```json
+{ "name": "thread_post", "arguments": { "message": "NEED-HELP: two tests fail on Windows; should I fix them or report?" } }
+```
+
+The manager answers:
+
+```json
+{ "name": "thread_post", "arguments": { "thread": "review-diff", "message": "Fix them if the change is in scope; otherwise report the failures." } }
+```
+
+Use `list_agents` to discover thread names and running state from the model side.
+
+## How it fits DSH
+
+- **Host half** (`index.js`) registers the two tools and the workflow prompt section. Tools are plain
+  `ToolDefinition` objects so the bundle needs no dependency on Harness internals.
+- **Browser half** (`client.js`) registers one entry in `conversation.session.header.actions` and reads the
+  standard Session projections (`subagentCatalog`, `subagentTiming`) plus unified UI status. It opens thread
+  conversations through `ctx.sidebarRight.openResource` with the built-in `subagentchat` resource type.
+- **No new session events** are written: threads are ordinary subagent-tree children, so the durable log stays
+  readable by every other Harness feature.
+- Threads therefore also appear in the built-in subagent catalog; both controls read the same projection.
+
+## Limitations
+
+- **One tree, one process.** Correspondence stays inside a single subagent tree; threads cannot message
+  unrelated sessions, and the runtime is process-local.
+- **Text only.** A sub thread does not share the manager's transcript. Put the context it needs in the task or
+  the message.
+- **Asynchronous.** Delivery is confirmed when the target accepts the message, not when it acts. A waiting
+  thread blocks until the manager replies; the manager replies at its next step.
+- **"Waiting" is pending interaction**, such as an approval or a user question. A thread blocked in `wait_agent`
+  still shows Active because its turn is genuinely executing; the harness exposes no separate "awaiting manager"
+  flag to the browser.
+- **Closing-message nuance.** If a thread's last action is a `thread_post`, the completion notice omits its
+  closing answer — put the final result in that post, or finish without posting.
+- **Local install is linked.** Moving or deleting this folder breaks the installed plugin until it is re-added.
+
+## Development
+
+Edit `client.js` / `index.js`, then toggle the plugin off and on (or restart Harness) to reload.
+
+```powershell
+node --check client.js
+node --check index.js
+python -c "import json; json.load(open('package.json'))"
+```
+
+Bundle layout:
+
+```text
+dsh-threads/
+├─ index.js              # Host: tools + workflow guidance
+├─ client.js             # Browser: header control, submenu, side-panel navigation
+├─ cordis.patch.yml      # Loader row
+├─ locale/{en,zh}.json   # Plugin Manager title/description/detail
+├─ docs/
+│  ├─ DETAIL.md          # Detail-page image reference
+│  ├─ preview.svg        # Vector illustration
+│  └─ screenshots/       # Captured UI screenshots used above
+├─ icon.svg
+└─ package.json
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
