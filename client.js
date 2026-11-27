@@ -9,11 +9,11 @@
  * thread expands to its own sub threads on demand. A sub thread's menu labels
  * the current conversation as "This thread" and links back to its manager.
  *
- * @module @local/dsh-threads/client
+ * @module @jackster22/dsh-threads/client
  */
 
 window.__ModuleLoader__.load({
-  id: '@local/dsh-threads',
+  id: '@jackster22/dsh-threads',
   factory(require) {
     const React = require('react')
     const h = React.createElement

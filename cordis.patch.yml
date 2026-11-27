@@ -1,4 +1,4 @@
 - insert:
     - id: threads
-      name: '@local/dsh-threads'
+      name: '@jackster22/dsh-threads'
       config: {}

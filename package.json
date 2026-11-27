@@ -1,8 +1,10 @@
 {
-  "name": "@local/dsh-threads",
+  "name": "@jackster22/dsh-threads",
   "version": "1.0.0",
-  "private": true,
   "description": "Threads workflow for DeepSeek Harness: a manager thread opens named sub threads, sub threads post back to their manager, and a session-header Threads submenu opens each sub thread beside the main conversation in the right-hand panel.",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jackster/dsh-threads.git"
@@ -10,6 +12,7 @@
   "homepage": "https://github.com/Jackster/dsh-threads#readme",
   "license": "MIT",
   "keywords": [
+    "dsh-plugin",
     "deepseek-harness",
     "dsh",
     "plugin",

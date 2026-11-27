@@ -121,11 +121,28 @@ creation time, so the most recently active thread is always first — at every n
 
 ## Install
 
-This is a local-directory bundle; there is no build step and no npm dependency.
+From NPM:
 
-1. Open **Plugins** in DeepSeek Harness and choose **Add plugin**.
-2. Select this folder (`dsh-threads`).
-3. Enable **Threads** if it is not already enabled.
+```sh
+dsh plugin --profile web add @jackster22/dsh-threads
+```
+
+Use the desktop profile name instead of `web` when installing into the desktop app:
+
+```sh
+dsh plugin --profile desktop add @jackster22/dsh-threads
+```
+
+Or install straight from this repository:
+
+```sh
+dsh plugin --profile web add github:Jackster/dsh-threads
+```
+
+Alternatively, open **Plugins** in DeepSeek Harness, choose **Add plugin**, and select a local checkout of this
+folder. There is no build step.
+
+Enable **Threads** if it is not already enabled.
 
 The plugin needs a profile that provides the subagent runtime (`spawn` provider) and the `ui-subagent` client
 package for the side-panel chat tab — both are part of the standard desktop and web-app bundles. Without a

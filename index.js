@@ -12,7 +12,7 @@
  * because a profile-installed bundle resolves only its own package graph; the
  * model-facing services arrive through Cordis injection.
  *
- * @module @local/dsh-threads
+ * @module @jackster22/dsh-threads
  */
 
 export const name = 'threads'
