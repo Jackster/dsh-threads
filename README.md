@@ -181,6 +181,21 @@ Use `list_agents` to discover thread names and running state from the model side
   readable by every other Harness feature.
 - Threads therefore also appear in the built-in subagent catalog; both controls read the same projection.
 
+## Compatibility & trust
+
+- **Tested target:** DeepSeek Harness 0.2.2-rc.2, desktop profile on Windows; the same package targets the
+  `web` profile.
+- **Requires:** the standard desktop/web app composition, the subagent runtime with the in-process `spawn`
+  provider, and `ui-subagent` for the side-panel thread chats. Without a side-panel chat type, thread rows fall
+  back to ordinary main-view navigation.
+- **Permissions:** threads are ordinary subagents. A thread inherits the delegation scope fixed when it was
+  created and cannot widen it or approve operations from inside the thread; the normal sandbox and approval
+  policy still applies to every tool call.
+- **External services and data:** the plugin adds no external service, telemetry, or storage. Conversation
+  content is sent only to the LLM provider configured for each thread (selected with `provider`/`model`), using
+  the credentials already configured in the profile.
+- **License:** MIT.
+
 ## Limitations
 
 - **One tree, one process.** Correspondence stays inside a single subagent tree; threads cannot message
@@ -194,7 +209,8 @@ Use `list_agents` to discover thread names and running state from the model side
   flag to the browser.
 - **Closing-message nuance.** If a thread's last action is a `thread_post`, the completion notice omits its
   closing answer — put the final result in that post, or finish without posting.
-- **Local install is linked.** Moving or deleting this folder breaks the installed plugin until it is re-added.
+- **Local-directory installs are linked.** A copy added with **Add plugin** points at its checkout, so moving or
+  deleting that checkout breaks it until it is re-added; installs from NPM are unaffected.
 
 ## Development
 
